@@ -19,5 +19,8 @@ const registerUserValidationRules = [
     body("email").isString().withMessage("Email must be a string"),validateResult
 ]
 
+//validation rules for user login
+
+
 module.exports = {registerUserValidationRules};
 

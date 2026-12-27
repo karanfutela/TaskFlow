@@ -64,8 +64,8 @@ async function loginUser(req, res){
     try{
         const user = await userModel.findOne({
             $or : [
-                {username: identifier},
-                {email : identifier}
+                {username},
+                {email}
             ]
         });
 
@@ -81,7 +81,7 @@ async function loginUser(req, res){
 
         const token = jwt.sign({
             id : user._id
-        }, process.env.JWT_SECRET, {epiresIn: "1d"});
+        }, process.env.JWT_SECRET, {expiresIn: "1d"});
 
         res.cookie("token", token, {
             httpOnly : true,

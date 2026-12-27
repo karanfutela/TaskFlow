@@ -1,0 +1,188 @@
+const projectModel = require("../models/project.model");
+const mongoose = require("mongoose");
+
+async function createProject(req, res) {
+    const { name, description } = req.body;
+    const ownerId = req.user.id;
+
+    if (!name || !name.trim()) {
+        return res.status(400).json({
+            message: "Project name is required!"
+        });
+    }
+
+    try {
+        const project = await projectModel.create({
+            name,
+            description,
+            owner: ownerId,
+            members: [
+                {
+                    user: ownerId,
+                    role: "leader"
+                }
+            ]
+        });
+
+        return res.status(201).json({
+            message: "Project created successfully!",
+            project
+        });
+
+    } catch (err) {
+        console.error("Failed to create project:", err);
+        return res.status(500).json({
+            message: "Please try again!"
+        });
+    }
+}
+
+async function getAllProjects(req, res){
+    const ownerId = req.user.id;
+    try{
+        const projects = await projectModel.find({
+            "members.user": ownerId
+        });
+
+        return res.status(200).json({
+            message: "Projects fetched successfully",
+            projects
+        })
+    }catch(err){
+        console.error("Failed to fetch projects!", err);
+        return res.status(500).json({message: "Failed to fetch projects, try again later!"});
+    }
+    
+}
+
+async function getProjectDetails(req, res) {
+    const projectId = req.params.projectId;
+
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+        return res.status(400).json({
+            message: "Invalid project ID!"
+        });
+    }
+
+    try {
+
+        const project = await projectModel.findById(projectId);
+
+        if (!project) {
+            return res.status(404).json({
+                message: "Project not found!"
+            });
+        }
+
+        const userId = req.user.id;
+
+        const isMember = project.members.some(
+            member => member.user.toString() === userId
+        );
+
+        if (!isMember) {
+            return res.status(403).json({
+                message: "You don't have access to this project!"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Project fetched successfully!",
+            project
+        });
+
+    } catch (err) {
+        console.error("Failed to locate project:", err);
+
+        return res.status(500).json({
+            message: "Please try again!"
+        });
+    }
+}
+
+async function updateProject(req, res){
+    const {name, description} = req.body;
+    const projectId = req.params.projectId;
+
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+        return res.status(400).json({
+            message: "Invalid project ID!"
+        });
+    }
+
+    const userId = req.user.id;
+
+    try{
+        const project = await projectModel.findById(projectId);
+
+        if (!project) {
+            return res.status(404).json({
+                message: "Project not found!"
+            });
+        }
+
+        const isLeader = project.members.some(
+            member => member.user.toString()===userId && member.role === "leader"
+        );
+        if(!isLeader){
+            return res.status(403).json({
+                message : "you don't have access to this operation!"
+            });
+        }
+
+        if (name !== undefined) project.name = name;
+        if (description !== undefined) project.description = description;
+        await project.save();
+
+        return res.status(200).json({
+            message: "Project updated successfully!",
+            project
+        });
+    }catch(err){
+        console.error("Failed to update!", err);
+        return res.status(500).json({message: "failed to update, please try again!"});
+    }
+}
+
+async function deleteProject(req, res){
+    const projectId = req.params.projectId;
+
+    if(!mongoose.Types.ObjectId.isValid(projectId)){
+        return res.status(400).json({
+            message : "Invalid project Id"
+        });
+    }
+
+    const userId = req.user.id;
+
+    try{
+        const project = await projectModel.findById(projectId);
+
+        if (!project) {
+            return res.status(404).json({
+                message: "Project not found!"
+            });
+        }
+
+        const isLeader = project.members.some(
+            member => member.user.toString()===userId && member.role === "leader"
+        );
+
+        if(!isLeader){
+            return res.status(403).json({
+                message : "you don't have access to this operation!"
+            });
+        }
+
+        await projectModel.findByIdAndDelete(projectId);
+
+        return res.status(200).json({
+            message: "Project deleted successfully!"
+        });
+    }catch(err){
+        console.error("Failed to delete!", err);
+        return res.status(500).json({message: "failed to delete, please try again!"});
+    }
+}
+
+module.exports = { createProject, getAllProjects, getProjectDetails, updateProject, deleteProject };

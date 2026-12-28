@@ -55,6 +55,7 @@ async function addMember(req, res){
         await project.save();
 
         return res.status(201).json({message: "User added to project successfully!"});
+
     }catch(err){
         console.error("Failed to add member", err);
         return res.status(500).json({message: "Can't add member"});
@@ -62,22 +63,164 @@ async function addMember(req, res){
 }
 
 async function updateMember(req, res){
-    
+    const {projectId, userId} = req.params;
+    const { role: targetRole } = req.body;
+    const loginUser = req.user.id;
+
+    if(!mongoose.Types.ObjectId.isValid(projectId)){
+        return res.status(400).json({message: "Invalid project id!"});
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+        return res.status(400).json({
+            message: "Invalid user ID!"
+        });
+    }
+
+    if(targetRole !== "member" && targetRole !== "leader"){
+        return res.status(400).json({
+            message : "Invalid required role!"
+        });
+    }
 
     try{
 
+        const project = await projectModel.findById(projectId);
+
+        if(!project){
+            return res.status(404).json({
+                message : "Can't find project!"
+            });
+        }
+
+        const isLeader = project.members.some(
+            member => member.user.toString() === loginUser && member.role === "leader"
+        );
+
+        if(!isLeader){
+            return res.status(403).json({
+                message:  "You don't have access to this operation!"
+            });
+        }
+
+        const targetMember = project.members.find(
+            member => member.user.toString() === userId
+        );
+
+        if(!targetMember){
+            return res.status(404).json({
+                message : "User is not the member of this project!"
+            });
+        }
+
+        if(targetMember.role === targetRole){
+            return res.status(400).json({
+                message : `User is already ${targetRole}!`  
+            })
+        }
+
+        const leaders = project.members.filter(
+            member => member.role === "leader"
+        );
+
+        if(leaders.length === 1 && targetMember.role === "leader" && targetRole === "member"){
+            return res.status(404).json({
+                message : "Can't demote the last leader!"
+            });
+        }
+
+        if (project.owner.toString() === userId && targetRole === "member") {
+            return res.status(403).json({
+                message: "Project owner cannot be demoted!"
+            });
+        }
+
+        targetMember.role = targetRole;
+        await project.save();
+
+        return res.status(200).json({
+            message : "Role updated successfully!"
+        });
+
     }catch(err){
-        
+        console.error("Failed to update the member", err);
+        return res.status(500).json({
+            message : "Failed to update the member!"
+        });
     }
 }
 
 async function removeMember(req, res){
-    
+    const {projectId, userId} = req.params;
+
+    if(!mongoose.Types.ObjectId.isValid(projectId)){
+        return res.status(400).json({message: "Invalid project id!"});
+    }
+
+    if(!mongoose.Types.ObjectId.isValid(userId)){
+        return res.status(400).json({message: "Invalid user id!"});
+    }
+
+    const loginUserId = req.user.id;
 
     try{
 
-    }catch(err){
-        
+        const project = await projectModel.findById(projectId);
+
+        if(!project){
+            return res.status(404).json({message: "Project not found!"});
+        }
+
+        const isLeader = project.members.some(
+            member => member.user.toString() === loginUserId && member.role === "leader"
+        );
+
+        if(!isLeader){
+            return res.status(403).json({message : "You dont have access to this operation!"});
+        }
+
+        const isMember = project.members.some(
+            member=> member.user.toString() === userId
+        );
+
+        if(!isMember){
+            return res.status(404).json({
+                message: "User is not a member of this project!"
+            });
+        }
+
+        const leaders = project.members.filter(
+            member => member.role === "leader"
+        );
+
+        const isMemberLeader = project.members.some(
+            member => member.user.toString() === userId && member.role === "leader"
+        );
+
+        if(leaders===1 && isMemberLeader){
+            return res.status(404).json({
+                message : "Can't remove the last leader of project!"
+            });
+        } 
+
+        if (project.owner.toString() === userId) {
+            return res.status(403).json({
+                message: "Project owner cannot be removed!"
+            });
+        }
+
+        project.members.pull({ user: userId });
+        await project.save();
+
+        return res.status(200).json({
+            message: "Member removed successfullyy!"
+        });
+
+    }catch(err) {
+        console.error("Failed to remove member:", err);
+        return res.status(500).json({
+            message: "Can't remove member"
+        });
     }
 }
 

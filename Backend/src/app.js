@@ -3,6 +3,7 @@ const authRoutes = require("./routes/auth.routes");
 const projectRoutes = require("./routes/project.routes");
 const memberRoutes = require("./routes/member.routes")
 const taskRoutes = require("./routes/task.routes");
+const commentRoutes = require("./routes/comment.route");
 const cookieParser = require("cookie-parser");
 
 const app = express();
@@ -14,5 +15,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/projects", memberRoutes);
 app.use("/api/projects", taskRoutes);
+app.use("/api/projects", commentRoutes);
 
 module.exports = app;

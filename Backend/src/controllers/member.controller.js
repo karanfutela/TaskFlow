@@ -13,7 +13,8 @@ async function addMember(req, res){
     }
 
     const loginUser = req.user.id;
-    const {userId} = req.body;
+    const { email } = req.body;
+    if (typeof email !== "string") return res.status(400).json({ message: "Email is required!" });
 
     if(!mongoose.Types.ObjectId.isValid(userId)){
         return res.status(400).json({message: "Invalid user Id"});
@@ -35,12 +36,14 @@ async function addMember(req, res){
             return res.status(403).json({message : "You dont have access to this operation!"});
         }
 
-        const targetUser = await userModel.findById(userId);
+        const targetUser = await userModel.findOne({email : email.trim().toLowerCase()});
 
         if(!targetUser){
             return res.status(404).json({message : "This user is uregistered"});
         }
 
+        const userId = targetUser._id;
+        
         const alreadyMember = project.members.some(
             member => member.user.toString() === userId
         );

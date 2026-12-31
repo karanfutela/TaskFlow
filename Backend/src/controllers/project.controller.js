@@ -80,7 +80,7 @@ async function getProjectDetails(req, res) {
 
     try {
 
-        const project = await projectModel.findById(projectId);
+        const project = await projectModel.findById(projectId).populate("members.user", "username email");
 
         if (!project) {
             return res.status(404).json({

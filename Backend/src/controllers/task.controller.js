@@ -1,7 +1,9 @@
 const projectModel = require("../models/project.model");
 const taskModel = require("../models/task.model");
 const { logActivity } = require("../utils/logActivity");
+const {createNotification} = require("../utils/createNotification");
 const mongoose = require("mongoose");
+const userModel = require("../models/user.model");
 
 async function createTask(req, res){
 
@@ -90,7 +92,24 @@ async function createTask(req, res){
         } catch (err) {
             console.error("Activity logging failed:", err);
         }
-        
+
+        const assignedToUser = await userModel.findById(assignedTo);
+
+        if (assignedToUser && assignedTo !== loginUser) {
+            try {
+                await createNotification({
+                    recipient: assignedTo,
+                    sender: loginUser,
+                    projectId,
+                    type: "TASK_ASSIGNED",
+                    message: `You have been assigned "${task.title}" in project "${project.name}".`,
+                    taskId: task._id
+                });
+            } catch (err) {
+                console.error("Notification creation failed:", err);
+            }
+        }
+
         return res.status(201).json({
             message : "Task created successfully!",
             task
@@ -334,7 +353,12 @@ async function updateTask(req, res) {
             });
         }
 
-        // 9. Leaders can reassign tasks, but only to project members
+        // 9. Capture previous assignee
+        const previousAssigneeId = task.assignedTo.toString();
+
+        const isReassigned = assignedTo !== undefined && assignedTo.toString() !== previousAssigneeId;
+
+        // 10. Leaders can reassign tasks, but only to project members
         if (assignedTo !== undefined) {
             const isAssignedMember = project.members.some(
                 member => member.user.toString() === assignedTo
@@ -349,26 +373,46 @@ async function updateTask(req, res) {
             task.assignedTo = assignedTo;
         }
 
-        // 10. Leaders can update all task fields
+        // 11. Update remaining fields
         if (title !== undefined) task.title = title.trim();
         if (description !== undefined) task.description = description.trim();
         if (priority !== undefined) task.priority = priority;
         if (dueDate !== undefined) task.dueDate = dueDate;
         if (status !== undefined) task.status = status;
 
+        // Save everything once
         await task.save();
 
+        // 12. Activity logging
         try {
             await logActivity({
                 projectId,
                 performedBy: loginUserId,
-                action: assignedTo !== undefined ? "TASK_ASSIGNED" : "TASK_UPDATED",
+                action: isReassigned ? "TASK_ASSIGNED" : "TASK_UPDATED",
                 entityType: "task",
                 entityId: taskId,
-                details: assignedTo !== undefined ? `Reassigned task: ${task.title}` : `Updated task: ${task.title}`
+                details: isReassigned
+                    ? `Reassigned task: ${task.title}`
+                    : `Updated task: ${task.title}`
             });
         } catch (err) {
             console.error("Activity logging failed:", err);
+        }
+
+        // 13. Notify new assignee only if assignment actually changed
+        if (isReassigned && assignedTo !== loginUserId) {
+            try {
+                await createNotification({
+                    recipient: assignedTo,
+                    sender: loginUserId,
+                    projectId,
+                    type: "TASK_REASSIGNED",
+                    message: `You have been assigned "${task.title}" in project "${project.name}".`,
+                    taskId: task._id
+                });
+            } catch (err) {
+                console.error("Notification creation failed:", err);
+            }
         }
 
         return res.status(200).json({

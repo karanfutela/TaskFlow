@@ -1,6 +1,7 @@
 const projectModel = require("../models/project.model");
 const userModel = require("../models/user.model");
 const {logActivity} = require("../utils/logActivity")
+const {createNotification} = require("../utils/createNotification");
 const mongoose = require("mongoose");
 
 async function addMember(req, res){
@@ -67,6 +68,18 @@ async function addMember(req, res){
 
         }catch(err){
             console.error("Activity logging failed!", err);
+        }
+
+        try{
+            await createNotification({
+                recipient : userId,
+                sender : loginUser,
+                projectId : projectId,
+                type : "MEMBER_ADDED",
+                message : ` ${targetUser.username}, You have been added to the project ${project.name}`
+            });
+        }catch(err){
+            console.error("Notification creation failed!", err);
         }
 
         return res.status(201).json({message: "User added to project successfully!"});

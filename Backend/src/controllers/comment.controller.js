@@ -2,6 +2,7 @@ const commentModel = require("../models/comment.model");
 const projectModel = require("../models/project.model");
 const taskModel = require("../models/task.model");
 const {logActivity} = require("../utils/logActivity");
+const {createNotification} = require("../utils/createNotification");
 const mongoose = require("mongoose");
 
 async function addComment(req, res){
@@ -64,11 +65,26 @@ async function addComment(req, res){
                 action : "COMMENT_ADDED",
                 entityType : "comment",
                 entityId : comment._id,
-                details : `Added comment : ${description}`
+                details: `Added a comment to task: ${task.title}`
             });
         
         }catch(err){
             console.error("Activity logging failed!", err);
+        }
+
+        if (task.assignedTo.toString() !== loginUserId) {
+            try {
+                await createNotification({
+                    recipient: task.assignedTo,
+                    sender: loginUserId,
+                    projectId,
+                    type: "COMMENT_ADDED",
+                    message: `A new comment was added to your task "${task.title}".`,
+                    taskId
+                });
+            } catch (err) {
+                console.error("Notification creation failed:", err);
+            }
         }
 
         return res.status(201).json({

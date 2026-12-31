@@ -1,5 +1,6 @@
 const projectModel = require("../models/project.model");
 const userModel = require("../models/user.model");
+const {logActivity} = require("../utils/logActivity")
 const mongoose = require("mongoose");
 
 async function addMember(req, res){
@@ -53,6 +54,20 @@ async function addMember(req, res){
         });
 
         await project.save();
+
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUser,
+                action : "MEMBER_ADDED",
+                entityType : "member",
+                entityId : userId,
+                details : `Added member : ${targetUser.username}`
+            });
+
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
 
         return res.status(201).json({message: "User added to project successfully!"});
 
@@ -124,7 +139,7 @@ async function updateMember(req, res){
         );
 
         if(leaders.length === 1 && targetMember.role === "leader" && targetRole === "member"){
-            return res.status(404).json({
+            return res.status(400).json({
                 message : "Can't demote the last leader!"
             });
         }
@@ -137,6 +152,20 @@ async function updateMember(req, res){
 
         targetMember.role = targetRole;
         await project.save();
+
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUser,
+                action : "MEMBER_ROLE_UPDATED",
+                entityType : "member",
+                entityId : userId,
+                details : `Updated member role to ${targetRole}`
+            });
+
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
 
         return res.status(200).json({
             message : "Role updated successfully!"
@@ -197,8 +226,8 @@ async function removeMember(req, res){
             member => member.user.toString() === userId && member.role === "leader"
         );
 
-        if(leaders===1 && isMemberLeader){
-            return res.status(404).json({
+        if (leaders.length === 1 && isMemberLeader){
+            return res.status(400).json({
                 message : "Can't remove the last leader of project!"
             });
         } 
@@ -209,11 +238,33 @@ async function removeMember(req, res){
             });
         }
 
+        const targetUser = await userModel.findById(userId);
+
+        if (!targetUser) {
+            return res.status(404).json({
+                message: "User not found!"
+            });
+        }
+
         project.members.pull({ user: userId });
         await project.save();
 
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUserId,
+                action : "MEMBER_REMOVED",
+                entityType : "member",
+                entityId : userId,
+                details : `Removed member : ${targetUser.username}`
+            });
+
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
+
         return res.status(200).json({
-            message: "Member removed successfullyy!"
+            message: "Member removed successfully!"
         });
 
     }catch(err) {

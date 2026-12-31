@@ -1,13 +1,14 @@
 const commentModel = require("../models/comment.model");
 const projectModel = require("../models/project.model");
 const taskModel = require("../models/task.model");
+const {logActivity} = require("../utils/logActivity");
 const mongoose = require("mongoose");
 
 async function addComment(req, res){
     const {projectId, taskId} = req.params;
     const {description} = req.body;
 
-    if (!description || !description.trim()) {
+    if (typeof description !== "string" || !description.trim()) {
         return res.status(400).json({
             message: "Comment description is required!"
         });
@@ -52,9 +53,23 @@ async function addComment(req, res){
 
         const comment = await commentModel.create({
             taskId,
-            description,
+            description : description.trim(),
             userId : loginUserId
         });
+
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUserId,
+                action : "COMMENT_ADDED",
+                entityType : "comment",
+                entityId : comment._id,
+                details : `Added comment : ${description}`
+            });
+        
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
 
         return res.status(201).json({
             message : "Comment created successfully!",
@@ -195,6 +210,20 @@ async function updateComment(req, res){
         
         await comment.save();
 
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUserId,
+                action : "COMMENT_UPDATED",
+                entityType : "comment",
+                entityId : commentId,
+                details: `Updated a comment on task: ${task.title}`
+            });
+        
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
+
         return res.status(200).json({
             message : "Comment updated successfully!",
             comment
@@ -268,7 +297,21 @@ async function deleteComment(req, res){
                 message: "you dont't have access to this operation!"
             });
         }
+
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : loginUserId,
+                action : "COMMENT_DELETED",
+                entityType : "comment",
+                entityId : commentId,
+                details: `Deleted a comment on task: ${task.title}`
+            });
         
+        }catch(err){
+            console.error("Activity logging failed!", err);
+        }
+
         await comment.deleteOne();
 
         return res.status(200).json({

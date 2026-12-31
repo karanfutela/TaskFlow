@@ -1,4 +1,5 @@
 const projectModel = require("../models/project.model");
+const {logActivity} = require("../utils/logActivity");
 const mongoose = require("mongoose");
 
 async function createProject(req, res) {
@@ -13,7 +14,7 @@ async function createProject(req, res) {
 
     try {
         const project = await projectModel.create({
-            name,
+            name: name.trim(),
             description,
             owner: ownerId,
             members: [
@@ -23,6 +24,19 @@ async function createProject(req, res) {
                 }
             ]
         });
+
+        try{
+            await logActivity({
+                projectId : project._id,
+                performedBy : ownerId,
+                action : "PROJECT_CREATED",
+                entityType : "project",
+                entityId : project._id,
+                details : `Created project : ${project.name}`
+            });
+        }catch(err){
+            console.error("Can't create activity log!", err);
+        }
 
         return res.status(201).json({
             message: "Project created successfully!",
@@ -133,6 +147,19 @@ async function updateProject(req, res){
         if (name !== undefined) project.name = name;
         if (description !== undefined) project.description = description;
         await project.save();
+
+        try{
+            await logActivity({
+                projectId : projectId,
+                performedBy : userId,
+                action : "PROJECT_UPDATED",
+                entityType : "project",
+                entityId : projectId,
+                details : `Updated project : ${project.name}`
+            });
+        }catch(err){
+            console.error("Can't create activity log!", err);
+        }
 
         return res.status(200).json({
             message: "Project updated successfully!",

@@ -1,5 +1,6 @@
 const projectModel = require("../models/project.model");
 const taskModel = require("../models/task.model");
+const { logActivity } = require("../utils/logActivity");
 const mongoose = require("mongoose");
 
 async function createTask(req, res){
@@ -68,7 +69,7 @@ async function createTask(req, res){
         }
 
         const task = await taskModel.create({
-            title,
+            title : title.trim(),
             description,
             projectId,
             assignedTo,
@@ -76,6 +77,19 @@ async function createTask(req, res){
             priority,
             dueDate
         });
+
+        try {
+            await logActivity({
+                projectId,
+                performedBy: loginUser,
+                action: "TASK_CREATED",
+                entityType: "task",
+                entityId: task._id,
+                details: `Created task: ${task.title}`
+            });
+        } catch (err) {
+            console.error("Activity logging failed:", err);
+        }
         
         return res.status(201).json({
             message : "Task created successfully!",
@@ -301,6 +315,19 @@ async function updateTask(req, res) {
 
             await task.save();
 
+            try {
+                await logActivity({
+                    projectId,
+                    performedBy: loginUserId,
+                    action: "TASK_STATUS_UPDATED",
+                    entityType: "task",
+                    entityId: taskId,
+                    details: `Updated task: ${task.title}`
+                });
+            } catch (err) {
+                console.error("Activity logging failed:", err);
+            }
+
             return res.status(200).json({
                 message: "Task status updated successfully!",
                 task
@@ -330,6 +357,19 @@ async function updateTask(req, res) {
         if (status !== undefined) task.status = status;
 
         await task.save();
+
+        try {
+            await logActivity({
+                projectId,
+                performedBy: loginUserId,
+                action: assignedTo !== undefined ? "TASK_ASSIGNED" : "TASK_UPDATED",
+                entityType: "task",
+                entityId: taskId,
+                details: assignedTo !== undefined ? `Reassigned task: ${task.title}` : `Updated task: ${task.title}`
+            });
+        } catch (err) {
+            console.error("Activity logging failed:", err);
+        }
 
         return res.status(200).json({
             message: "Task updated successfully!",
@@ -384,7 +424,21 @@ async function deleteTask(req, res){
             });
         }
 
-        await taskModel.findByIdAndDelete(taskId);
+
+        try {
+            await logActivity({
+                projectId,
+                performedBy: loginUserId,
+                action: "TASK_DELETED",
+                entityType: "task",
+                entityId: taskId,
+                details: `Deleted task: ${task.title}`
+            });
+        } catch (err) {
+            console.error("Activity logging failed:", err);
+        }
+
+         await taskModel.findByIdAndDelete(taskId);
 
         return res.status(200).json({
             message: "Task deleted successfully!"

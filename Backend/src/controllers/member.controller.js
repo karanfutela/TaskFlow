@@ -16,10 +16,6 @@ async function addMember(req, res){
     const { email } = req.body;
     if (typeof email !== "string") return res.status(400).json({ message: "Email is required!" });
 
-    if(!mongoose.Types.ObjectId.isValid(userId)){
-        return res.status(400).json({message: "Invalid user Id"});
-    }
-
     try{
 
         const project = await projectModel.findById(projectId);
@@ -42,7 +38,7 @@ async function addMember(req, res){
             return res.status(404).json({message : "This user is uregistered"});
         }
 
-        const userId = targetUser._id;
+        const userId = targetUser.id;
         
         const alreadyMember = project.members.some(
             member => member.user.toString() === userId

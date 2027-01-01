@@ -1,17 +1,11 @@
 import { Navigate, Route, Routes } from "react-router";
 import Guard from "./routes/Guard";
 import AuthPage from "./features/auth/AuthPage";
-import { useAuth } from "./features/auth/useAuth";
-
-function Projects() {
-  const { user, logout } = useAuth();
-  return (
-    <div className="p-8">
-      <p className="mb-4">Logged in as {user.username}</p>
-      <button onClick={logout} className="rounded border px-4 py-2">Log out</button>
-    </div>
-  );
-}
+import ProjectsPage from "./features/projects/ProjectsPage";
+import BoardPage from "./features/tasks/BoardPage";
+import MembersPage from "./features/members/MembersPage";
+import ActivityPage from "./features/activity/ActivityPage";
+import NotificationsPage from "./features/notifications/NotificationsPage";
 
 export default function App() {
   return (
@@ -19,9 +13,13 @@ export default function App() {
       <Route element={<Guard guestOnly />}>
         <Route path="/login" element={<AuthPage key="login" mode="login" />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
       <Route element={<Guard />}>
-        <Route path="/projects" element={<Projects />} />
+       <Route path="/projects" element={<ProjectsPage />} />
+       <Route path="/projects/:projectId" element={<BoardPage />} />
+       <Route path="/projects/:projectId/members" element={<MembersPage />} />
+       <Route path="/projects/:projectId/activity" element={<ActivityPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/projects" replace />} />
     </Routes>

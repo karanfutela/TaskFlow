@@ -1,4 +1,8 @@
 const projectModel = require("../models/project.model");
+const taskModel = require("../models/task.model");
+const commentModel = require("../models/comment.model");
+const activityModel = require("../models/activity.model");
+const notifModel = require("../models/notification.model");
 const {logActivity} = require("../utils/logActivity");
 const mongoose = require("mongoose");
 
@@ -91,7 +95,7 @@ async function getProjectDetails(req, res) {
         const userId = req.user.id;
 
         const isMember = project.members.some(
-            member => member.user.toString() === userId
+            member => member.user?._id.toString() === userId
         );
 
         if (!isMember) {
@@ -200,6 +204,12 @@ async function deleteProject(req, res){
                 message : "you don't have access to this operation!"
             });
         }
+
+        const taskIds = await taskModel.find({ projectId }).distinct("_id");
+        await commentModel.deleteMany({ taskId: { $in: taskIds } });
+        await taskModel.deleteMany({ projectId });
+        await activityModel.deleteMany({ projectId });
+        await notifModel.deleteMany({ projectId });
 
         await projectModel.findByIdAndDelete(projectId);
 

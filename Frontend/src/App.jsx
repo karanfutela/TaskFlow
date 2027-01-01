@@ -13,10 +13,10 @@ export default function App() {
       <Route element={<Guard guestOnly />}>
         <Route path="/login" element={<AuthPage key="login" mode="login" />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
       <Route element={<Guard />}>
        <Route path="/projects" element={<ProjectsPage />} />
+       <Route path="/notifications" element={<NotificationsPage />} />
        <Route path="/projects/:projectId" element={<BoardPage />} />
        <Route path="/projects/:projectId/members" element={<MembersPage />} />
        <Route path="/projects/:projectId/activity" element={<ActivityPage />} />
